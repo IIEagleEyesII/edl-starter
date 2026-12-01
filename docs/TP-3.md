@@ -654,17 +654,18 @@ Recopiez ce tableau dans un fichier texte et complétez-le au fur et à mesure :
     | Paramètre | Valeur |
     |-----------|--------|
     | **Name** | `taskflow-backend` |
-    | **Region** | `Frankfurt (EU Central)` |
+    | **Project** (Optional) | Laissez tel quel |
+    | **Language** | `Python 3` |
     | **Branch** | `main` |
+    | **Region** | `Frankfurt (EU Central)` (Render propose `Virginia` par défaut) |
     | **Root Directory** | `backend` |
-    | **Runtime** | `Python 3` |
     | **Build Command** | `pip install uv && uv sync` |
     | **Start Command** | `uv run uvicorn src.app:app --host 0.0.0.0 --port $PORT` |
     | **Instance Type** (section **Compute**) | `Free` (0 $/month) |
 
     > 💡 Laissez `$PORT` tel quel : Render le remplace lui-même.
 
-    > ⚠️ Render pré-remplit la **Build Command** avec `pip install -r requirements.txt` : remplacez-la. Et il **pré-coche une instance payante** (7 $/mois) : descendez jusqu'à **Compute** et choisissez **Free**.
+    > ⚠️ Render pré-remplit la **Build Command** avec `pip install -r requirements.txt` : remplacez-la. Dans **Compute**, vérifiez que **Free** ($0 / month) est sélectionné, et non une offre payante.
 
 3. Dans **Environment Variables**, ajoutez **une seule** variable pour l'instant :
 
@@ -673,6 +674,8 @@ Recopiez ce tableau dans un fichier texte et complétez-le au fur et à mesure :
     | `DATABASE_URL` | Votre URL Supabase (exercice 6) |
 
 4. Vérifiez une dernière fois que l'offre affichée en bas de page est **$0 / month**, puis cliquez **"Deploy web service"** et suivez les logs. Attendez le statut **Live** (3-5 min).
+
+    > 💡 Dans les logs du build, `warning: VIRTUAL_ENV=... will be ignored` et `[notice] A new release of pip is available` sont normaux. Au démarrage, vous devez voir `✅ Database initialized`.
 5. Copiez l'**URL du backend** affichée en haut de la page (ex : `https://taskflow-backend-x7k2.onrender.com`) dans votre tableau.
 6. Vérifiez : ouvrez `<URL du backend>/health` dans le navigateur → `"database": "connected"`.
 
