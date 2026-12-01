@@ -89,7 +89,8 @@ else:
         DATABASE_URL,
         pool_size=5,
         max_overflow=10,
-        pool_pre_ping=True
+        pool_pre_ping=True,
+        connect_args={"connect_timeout": 10}  # abandonne après 10 s si la base ne répond pas
     )
 
 # Factory de sessions
@@ -119,6 +120,7 @@ def init_db():
 - **`DATABASE_URL`** : URL de connexion (SQLite en local, PostgreSQL en production)
 - **Pool de connexions** : Réutilise les connexions pour améliorer les performances
 - **`pool_pre_ping`** : Vérifie que la connexion est vivante avant de l'utiliser
+- **`connect_timeout`** : Si la base ne répond pas, le serveur s'arrête après 10 secondes avec une erreur claire, au lieu de rester bloqué sans rien dire
 
 ---
 
@@ -248,7 +250,9 @@ async def health_check():
 
 **Étape 3 : Créer les tables au démarrage**
 
-La fonction `lifespan` (juste avant `app = FastAPI(...)`) s'exécute une fois au démarrage du serveur (avant `yield`) et une fois à l'arrêt (après `yield`). Modifiez-la pour créer les tables au démarrage :
+La fonction `lifespan` (juste avant `app = FastAPI(...)`) s'exécute une fois au démarrage du serveur (avant `yield`) et une fois à l'arrêt (après `yield`). Modifiez-la pour créer les tables au démarrage.
+
+⚠️ **Ne créez pas une deuxième fonction `lifespan`** : modifiez celle qui existe déjà. Seules les deux lignes marquées `←` changent. Sinon, le serveur continue d'utiliser l'ancienne, et les tables ne sont jamais créées.
 
 ```python
 @asynccontextmanager
@@ -353,7 +357,7 @@ async def health_check(db: Session = Depends(get_db)):
 
 > ⚠️ **Attention** : `db: Session = Depends(get_db)` doit être dans les **paramètres** de la fonction, pas dans le corps !
 
-**Exemple complet avec GET /tasks :**
+**Exemple complet avec GET /tasks :** ce code **remplace la fonction `get_tasks()` existante** (celle qui lit `tasks_db`). Ne touchez pas à `get_task()`, au singulier (lire **une** tâche par son id) : vous l'adapterez ensuite, avec le tableau plus bas.
 
 ```python
 @app.get("/tasks", response_model=List[Task])
@@ -536,10 +540,11 @@ Créer une base PostgreSQL gratuite sur Supabase, puis vérifier **en local** qu
 1. Allez sur <https://supabase.com> → **"Start your project"** → inscrivez-vous avec **GitHub**
 2. Nouveau compte : Supabase demande d'abord de créer une **organisation**. Gardez le nom proposé et le plan **Free**, puis **"Create organization"**.
 3. Dans le formulaire **"Create a new project"**, configurez :
+    - **GitHub (optional)** : ne connectez rien
     - **Project name** : `taskflow`
-    - **Database password** : un mot de passe composé **uniquement de lettres et de chiffres** (⚠️ **notez-le !**)
+    - **Database password** : un mot de passe composé **uniquement de lettres et de chiffres** (⚠️ **notez-le !**). N'utilisez pas « Generate a password » : il peut produire des caractères spéciaux
     - **Region** : Supabase propose `Europe`. Cliquez **"Need a specific region?"** et choisissez `West EU (Ireland)`
-    - **Data access** : décochez **"Enable Data API"** (voir l'encadré ci-dessous)
+    - **Data access** : décochez **"Enable Data API"** (voir l'encadré ci-dessous). Les deux options en dessous concernent cette API : elles n'ont alors plus d'effet
 4. Cliquez **"Create new project"** et attendez 1-2 minutes
 
 > ⚠️ **Pourquoi seulement des lettres et des chiffres ?** Le mot de passe va être placé dans une URL. Les caractères comme `@ # / : ? %` ont un sens spécial dans une URL et cassent la connexion.
@@ -585,6 +590,8 @@ cd backend
 $env:DATABASE_URL="postgresql://postgres.xxx:MotDePasse@aws-0-eu-west-1.pooler.supabase.com:5432/postgres"
 uv run uvicorn src.app:app --reload
 ```
+
+> ⚠️ **Sur le Wi-Fi de l'université**, PostgreSQL (port 5432) est bloqué : le serveur s'arrête au démarrage avec `connection timeout expired`. Passez sur un **partage de connexion** (téléphone), puis **relancez le serveur** (Ctrl+C, puis la commande ci-dessus).
 
 Ouvrez <http://localhost:8000/health>. Vous devez voir :
 
@@ -826,6 +833,7 @@ Pour l'utiliser : placez-le à la racine du repository sous le nom `render.yaml`
 |----------|----------------|----------|
 | `password authentication failed` (logs backend ou en local) | Mauvais mot de passe dans `DATABASE_URL`, ou crochets `[ ]` laissés autour | Recopiez l'URL depuis Supabase et remplacez `[YOUR-DATABASE-PASSWORD]` par le mot de passe seul |
 | `Network is unreachable` ou timeout vers `db.xxx.supabase.co` | URL "Direct connection" (IPv6) | Reprenez l'URL en mode **Session pooler** (host `pooler.supabase.com`) |
+| `connection timeout expired` vers `pooler.supabase.com` (en local) | Le réseau bloque le port 5432 (Wi-Fi de l'université) | Partage de connexion, puis relancez le serveur. Sur Render, ce blocage n'existe pas |
 | Le mot de passe contient `@`, `#`, `/`… | Caractères spéciaux dans l'URL | Supabase → **Project Settings** → **Database** → **Reset database password** avec lettres et chiffres uniquement |
 | `ModuleNotFoundError: No module named 'psycopg'` (en local ou sur Render) | `psycopg2-binary` installé à la place de `psycopg` | `uv remove psycopg2-binary`, puis `uv add "psycopg[binary]"`, commit, push |
 | `ModuleNotFoundError: No module named 'sqlalchemy'` sur Render | `pyproject.toml` / `uv.lock` pas poussés après `uv add` | `git add backend/pyproject.toml backend/uv.lock`, commit, push |
