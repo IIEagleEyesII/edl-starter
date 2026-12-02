@@ -1,0 +1,4 @@
+URL Supabase "postgresql://postgres.udumsusbmgymnpsttabl:MdpSupabase123@aws-1-eu-west-1.pooler.supabase.com:5432/postgres"
+URL Backend https://taskflow-backend-hqiq.onrender.com
+URL Frontend https://taskflow-frontend-a11f.onrender.com
+
