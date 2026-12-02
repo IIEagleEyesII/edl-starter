@@ -111,74 +111,101 @@ def test_get_task_by_id(client):
 
 
 # =============================================================================
-# PARTIE 2 : À VOUS ! (Exercices 1 et 2)
+# PARTIE 2 : SOLUTION (TP 1 - Exercices 1 et 2)
 # =============================================================================
-#
-# Écrivez d'abord ces tests : ils échouent, car delete_task() et update_task()
-# ne sont pas encore écrites dans src/app.py. Puis écrivez ces fonctions
-# jusqu'à ce que les tests passent.
-#
-# Pour chaque test : supprimez la ligne pytest.fail(...), puis écrivez
-# ARRANGE / ACT / ASSERT. La docstring dit ce qu'il faut vérifier.
 
 # --- Exercice 1 : supprimer une tâche ---
 
 def test_delete_task(client):
     """Supprimer une tâche existante renvoie 204, puis la tâche n'existe plus (GET → 404)."""
-    pytest.fail("Test à écrire (Exercice 1)")
+    task_id = client.post("/tasks", json={"title": "À supprimer"}).json()["id"]
+
+    response = client.delete(f"/tasks/{task_id}")
+
+    assert response.status_code == 204
+    assert client.get(f"/tasks/{task_id}").status_code == 404
 
 
 def test_delete_nonexistent_task(client):
     """Supprimer une tâche qui n'existe pas renvoie 404."""
-    pytest.fail("Test à écrire (Exercice 1)")
+    response = client.delete("/tasks/999")
+
+    assert response.status_code == 404
 
 
 # --- Exercice 2 : modifier une tâche ---
 
 def test_update_task_title(client):
     """Modifier le titre d'une tâche renvoie 200 et la tâche avec le nouveau titre."""
-    pytest.fail("Test à écrire (Exercice 2)")
+    task_id = client.post("/tasks", json={"title": "Ancien titre"}).json()["id"]
+
+    response = client.put(f"/tasks/{task_id}", json={"title": "Nouveau titre"})
+
+    assert response.status_code == 200
+    assert response.json()["title"] == "Nouveau titre"
 
 
 def test_update_only_changes_sent_fields(client):
-    """Créez une tâche avec un titre, une description et une priorité,
-    puis envoyez seulement {"status": "done"} : le statut change,
-    mais le titre, la description et la priorité restent identiques."""
-    pytest.fail("Test à écrire (Exercice 2)")
+    """Seul le champ envoyé change : les autres restent identiques."""
+    task_id = client.post("/tasks", json={
+        "title": "Ma tâche",
+        "description": "Ma description",
+        "priority": "high",
+    }).json()["id"]
+
+    response = client.put(f"/tasks/{task_id}", json={"status": "done"})
+
+    task = response.json()
+    assert task["status"] == "done"
+    assert task["title"] == "Ma tâche"
+    assert task["description"] == "Ma description"
+    assert task["priority"] == "high"
 
 
 def test_update_nonexistent_task(client):
     """Modifier une tâche qui n'existe pas renvoie 404."""
-    pytest.fail("Test à écrire (Exercice 2)")
+    response = client.put("/tasks/999", json={"title": "Nouveau titre"})
+
+    assert response.status_code == 404
 
 
 # =============================================================================
-# PARTIE 3 : À VOUS ! (Exercice 3)
+# PARTIE 3 : SOLUTION (TP 1 - Exercice 3)
 # =============================================================================
-#
-# Écrivez ces tests. Pour chacun : supprimez la ligne pytest.fail(...),
-# puis écrivez ARRANGE / ACT / ASSERT. La docstring dit ce qu'il faut vérifier.
 
 def test_create_task_with_empty_title(client):
     """Créer une tâche avec un titre vide ("") est refusé : 422."""
-    pytest.fail("Test à écrire (Exercice 3)")
+    response = client.post("/tasks", json={"title": ""})
+
+    assert response.status_code == 422
 
 
 def test_get_nonexistent_task(client):
     """Demander une tâche qui n'existe pas renvoie 404."""
-    pytest.fail("Test à écrire (Exercice 3)")
+    response = client.get("/tasks/999")
+
+    assert response.status_code == 404
 
 
 def test_update_task_with_invalid_priority(client):
-    """Mettre à jour une tâche avec priority="urgent" est refusé : 422.
-    (Les priorités valides sont "low", "medium" et "high".)"""
-    pytest.fail("Test à écrire (Exercice 3)")
+    """Mettre à jour une tâche avec priority="urgent" est refusé : 422."""
+    task_id = client.post("/tasks", json={"title": "Ma tâche"}).json()["id"]
+
+    response = client.put(f"/tasks/{task_id}", json={"priority": "urgent"})
+
+    assert response.status_code == 422
 
 
 def test_filter_tasks_by_status(client):
-    """Créez une tâche "todo" et une tâche "done" : GET /tasks?status=done
-    ne renvoie qu'une seule tâche, celle qui est terminée."""
-    pytest.fail("Test à écrire (Exercice 3)")
+    """GET /tasks?status=done ne renvoie que les tâches terminées."""
+    client.post("/tasks", json={"title": "À faire"})
+    client.post("/tasks", json={"title": "Terminée", "status": "done"})
+
+    response = client.get("/tasks?status=done")
+
+    tasks = response.json()
+    assert len(tasks) == 1
+    assert tasks[0]["title"] == "Terminée"
 
 
 # =============================================================================
@@ -242,3 +269,30 @@ RAPPELEZ-VOUS :
 - Les tâches sont automatiquement effacées avant/après chaque test (fixture clean_tasks)
 - Les tests doivent être indépendants (ne pas dépendre d'autres tests)
 """
+
+
+@pytest.mark.e2e
+def test_complete_task_lifecycle(client):
+    """Test E2E : Créer plusieurs tâches et les lister."""
+    response = client.post("/tasks", json={
+        "title": "Tâche E2E 1",
+        "description": "Première tâche"
+    })
+    assert response.status_code == 201
+    task1_id = response.json()["id"]
+
+    response = client.post("/tasks", json={
+        "title": "Tâche E2E 2",
+        "description": "Deuxième tâche"
+    })
+    assert response.status_code == 201
+    task2_id = response.json()["id"]
+
+    response = client.get("/tasks")
+    assert response.status_code == 200
+    tasks = response.json()
+    assert len(tasks) >= 2
+
+    task_ids = [task["id"] for task in tasks]
+    assert task1_id in task_ids
+    assert task2_id in task_ids
